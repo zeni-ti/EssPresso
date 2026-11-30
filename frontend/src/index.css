@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* ===== Ess Cafe theme =====
+   espresso (dark)  + cream (light)  = main contrast
+   caramel  = buttons / highlights (eye-catching)
+   matcha   = "open" + vegan
+   berry    = "new" tag
+*/
+@theme {
+  --color-espresso: #2b1710;
+  --color-mocha: #5c3a28;
+  --color-latte: #f1e1cb;
+  --color-cream: #fff8ee;
+  --color-caramel: #e8873a;
+  --color-caramel-dark: #c96a20;
+  --color-matcha: #3f7d58;
+  --color-berry: #b8325a;
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Poppins", system-ui, sans-serif;
+}
+
+body {
+  @apply bg-cream font-sans text-espresso antialiased;
+}
+
+/* Small reusable classes so pages stay short */
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+  .btn-primary {
+    @apply inline-flex items-center gap-2 rounded-full bg-caramel px-6 py-3 font-semibold text-white shadow-lg shadow-caramel/30 transition hover:-translate-y-0.5 hover:bg-caramel-dark;
+  }
+  .btn-outline {
+    @apply inline-flex items-center gap-2 rounded-full border-2 border-cream/80 px-6 py-3 font-semibold text-cream transition hover:bg-cream hover:text-espresso;
+  }
+  .section-title {
+    @apply font-display text-3xl font-bold text-espresso sm:text-4xl;
+  }
+  .eyebrow {
+    @apply text-sm font-semibold uppercase tracking-[0.2em] text-caramel;
+  }
+  .card {
+    @apply rounded-3xl bg-white p-6 shadow-sm ring-1 ring-latte;
+  }
+  .input {
+    @apply w-full rounded-xl border border-latte bg-cream px-4 py-3 outline-none transition focus:border-caramel focus:ring-2 focus:ring-caramel/30;
+  }
+}
