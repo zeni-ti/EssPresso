@@ -19,8 +19,13 @@ public class MenuItem {
 
     private BigDecimal price;
 
-    /** Coffee, Non-Coffee, Pastries or Meals */
+    /** @deprecated Use getCategoryEntity() instead. Kept for backward compatibility. */
+    @Column(name = "category")
     private String category;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private MenuCategory categoryEntity;
 
     @Column(length = 500)
     private String imageUrl;
@@ -57,8 +62,22 @@ public class MenuItem {
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
 
+    /** @deprecated Use getCategoryEntity() instead */
+    @Deprecated
     public String getCategory() { return category; }
+
+    /** @deprecated Use setCategoryEntity() instead */
+    @Deprecated
     public void setCategory(String category) { this.category = category; }
+
+    public MenuCategory getCategoryEntity() { return categoryEntity; }
+    public void setCategoryEntity(MenuCategory categoryEntity) { this.categoryEntity = categoryEntity; }
+
+    /** Fluent setter for categoryEntity */
+    public MenuItem withCategoryEntity(MenuCategory categoryEntity) {
+        this.categoryEntity = categoryEntity;
+        return this;
+    }
 
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
