@@ -5,7 +5,10 @@ import OpenBadge from "./OpenBadge.jsx";
 const links = [
   { to: "/", label: "Home" },
   { to: "/menu", label: "Menu" },
+  { to: "/reserve", label: "Reserve" },
+  { to: "/pre-order", label: "Pre-Order" },
   { to: "/contact", label: "Location & Contact" },
+  { to: "/admin", label: "Admin" },
 ];
 
 export default function Navbar() {
