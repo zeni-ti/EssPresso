@@ -78,28 +78,3 @@ frontend/src/
   pages/        Home, Menu, Contact
   index.css     theme colors, fonts and reusable button/card classes
 ```
-
-## ⚠️ Change before presenting
-The real address, phone and email of Ess Cafe were not available, so **placeholders** are used.
-You can change them in either place:
-- **MySQL Workbench:** edit the row in the `cafe_info` table (no restart needed), or
-- `DataSeeder.java` → `seedInfo()` (only takes effect on an empty database).
-
-Menu photos are Unsplash links. If one doesn't load, the card shows a category emoji instead.
-Replace them with real Ess Cafe photos by editing `image_url` in the `menu_items` table.
-
-## For teammates (Reserve / Pre-order / Admin)
-- Add your pages in `frontend/src/pages/` and the routes in `App.jsx`.
-- Add the links to the `links` list in `components/Navbar.jsx`.
-- Admin menu management can reuse `MenuItemRepository`. When `available` is set to false,
-  the item shows as **Sold Out** right away.
-
-## Theme colors (`index.css`)
-| Name     | Hex       | Used for                    |
-|----------|-----------|-----------------------------|
-| espresso | `#2B1710` | navbar, headers, footer     |
-| cream    | `#FFF8EE` | page background             |
-| latte    | `#F1E1CB` | soft sections, borders      |
-| caramel  | `#E8873A` | buttons, highlights         |
-| matcha   | `#3F7D58` | "Open now", Vegan tag       |
-| berry    | `#B8325A` | "Closed", New tag           |
