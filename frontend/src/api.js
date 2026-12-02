@@ -32,6 +32,24 @@ export const adminLogin = (username, password) =>
     body: JSON.stringify({ username, password }),
   });
 
+// ---- Customer Identity (find-or-create by phone) ----
+export const identifyCustomer = (phone, name) =>
+  request("/customers/identify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, name }),
+  });
+
+// Normalize phone on frontend too (mirrors backend)
+export const normalizePhone = (raw) => {
+  if (!raw) return "";
+  let digits = raw.replace(/[^0-9]/g, "");
+  if (digits.startsWith("09")) digits = "63" + digits.slice(1);
+  else if (digits.startsWith("639")) /* ok */;
+  else if (digits.startsWith("+639")) digits = digits.slice(1);
+  return "+" + digits;
+};
+
 // ---- Reservations ----
 export const createReservation = (reservation) =>
   request("/reservations", {

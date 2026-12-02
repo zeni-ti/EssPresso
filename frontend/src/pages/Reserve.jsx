@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { createReservation, getReservations, getCafeInfo, getHours, getStatus } from "../api.js";
-import { formatTime, formatDateForInput, todayInCebu } from "../api.js";
+import { createReservation, getReservations, getCafeInfo, getHours, getStatus, identifyCustomer } from "../api.js";
+import { formatTime, formatDateForInput, formatDateDisplay } from "../api.js";
 
 const STATUS_COLORS = {
   PENDING: "bg-berry/20 text-berry border-berry/30",
@@ -19,10 +19,11 @@ const statusBadge = (status) => {
   );
 };
 
+const STORAGE_KEY = "esscafe_customer_phone";
+
 export default function Reserve() {
   const navigate = useNavigate();
   const [step, setStep] = useState("form"); // "form" | "success" | "my-reservations"
-  const [showMyReservations, setShowMyReservations] = useState(false);
   const [cafeInfo, setCafeInfo] = useState(null);
   const [hours, setHours] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -32,7 +33,8 @@ export default function Reserve() {
     reservationDate: "",
     reservationTime: "",
     numberOfGuests: 2,
-    customerId: "",
+    phone: "",
+    name: "",
   });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -41,6 +43,15 @@ export default function Reserve() {
   // My reservations state
   const [myReservations, setMyReservations] = useState([]);
   const [loadingReservations, setLoadingReservations] = useState(false);
+  const [customerId, setCustomerId] = useState(null);
+
+  // Load saved phone from localStorage
+  useEffect(() => {
+    const savedPhone = localStorage.getItem(STORAGE_KEY);
+    if (savedPhone) {
+      setFormData(prev => ({ ...prev, phone: savedPhone }));
+    }
+  }, []);
 
   // Load cafe info and hours
   useEffect(() => {
@@ -74,7 +85,8 @@ export default function Reserve() {
     if (!formData.reservationDate) newErrors.reservationDate = "Date is required";
     if (!formData.reservationTime) newErrors.reservationTime = "Time is required";
     if (!formData.numberOfGuests || formData.numberOfGuests < 1) newErrors.numberOfGuests = "At least 1 guest required";
-    if (!formData.customerId) newErrors.customerId = "Customer ID is required (ask staff if you don't know yours)";
+    if (!formData.phone) newErrors.phone = "Phone number is required";
+    else if (!/^[0-9+\-\s]{10,15}$/.test(formData.phone)) newErrors.phone = "Invalid phone format";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -87,40 +99,56 @@ export default function Reserve() {
     setSubmitError("");
 
     try {
+      // First, identify or create customer
+      const { customerId: cid, isNew } = await identifyCustomer(formData.phone, formData.name || undefined);
+      setCustomerId(cid);
+      localStorage.setItem(STORAGE_KEY, formData.phone);
+
       const reservation = {
         reservationDate: formData.reservationDate,
         reservationTime: formData.reservationTime,
         numberOfGuests: Number(formData.numberOfGuests),
-        customer: { customerId: Number(formData.customerId) },
+        customer: { customerId: cid },
       };
       await createReservation(reservation);
       setStep("success");
     } catch (e) {
+      // Handle stale localStorage (e.g., DB reseeded) - clear and retry once
+      if (e.message?.includes("404") || e.message?.includes("Not Found")) {
+        localStorage.removeItem(STORAGE_KEY);
+        setCustomerId(null);
+      }
       setSubmitError(e.message || "Failed to create reservation. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const fetchMyReservations = async () => {
-    if (!formData.customerId) return;
+  const fetchMyReservations = useCallback(async () => {
+    if (!formData.phone) return;
     setLoadingReservations(true);
     try {
-      const data = await getReservations({ customerId: formData.customerId });
+      // Re-identify to get current customerId (handles reseed)
+      const { customerId: cid } = await identifyCustomer(formData.phone);
+      setCustomerId(cid);
+      const data = await getReservations({ customerId: cid });
       setMyReservations(data);
-      setShowMyReservations(true);
       setStep("my-reservations");
     } catch (e) {
-      alert("Failed to load reservations: " + e.message);
+      if (e.message?.includes("404") || e.message?.includes("Not Found")) {
+        localStorage.removeItem(STORAGE_KEY);
+        alert("Customer not found. Please re-enter your phone number.");
+      } else {
+        alert("Failed to load reservations: " + e.message);
+      }
     } finally {
       setLoadingReservations(false);
     }
-  };
+  }, [formData.phone]);
 
   const handleNewReservation = () => {
-    setFormData({ ...formData, reservationDate: "", reservationTime: "", numberOfGuests: 2 });
+    setFormData(prev => ({ ...prev, reservationDate: "", reservationTime: "", numberOfGuests: 2 }));
     setStep("form");
-    setShowMyReservations(false);
   };
 
   return (
@@ -208,20 +236,30 @@ export default function Reserve() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-espresso mb-1">Customer ID <span className="text-berry">*</span></label>
+                <label className="block text-sm font-medium text-espresso mb-1">Phone Number <span className="text-berry">*</span></label>
                 <input
-                  type="number"
-                  value={formData.customerId}
-                  onChange={(e) => setFormData({ ...formData, customerId: e.target.value })}
-                  min="1"
-                  placeholder="Enter your customer ID"
+                  type="tel"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  placeholder="0917 123 4567"
                   className={`w-full px-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-caramel focus:border-transparent ${
-                    errors.customerId ? "border-berry" : "border-latte/50"
+                    errors.phone ? "border-berry" : "border-latte/50"
                   }`}
                 />
-                {errors.customerId && <p className="text-berry text-sm mt-1">{errors.customerId}</p>}
-                <p className="text-xs text-latte mt-1">Don't know your ID? Ask our staff or call us.</p>
+                {errors.phone && <p className="text-berry text-sm mt-1">{errors.phone}</p>}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-espresso mb-1">Name (optional)</label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="Your name (for new customers)"
+                className="w-full px-4 py-2.5 border border-latte/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-caramel focus:border-transparent"
+              />
+              <p className="text-xs text-latte mt-1">Used if this is your first time booking.</p>
             </div>
 
             <button
@@ -236,7 +274,7 @@ export default function Reserve() {
               <button
                 type="button"
                 onClick={fetchMyReservations}
-                disabled={!formData.customerId || loadingReservations}
+                disabled={!formData.phone || loadingReservations}
                 className="text-caramel hover:underline font-medium"
               >
                 {loadingReservations ? "Loading..." : "View My Reservations"}
@@ -254,7 +292,7 @@ export default function Reserve() {
             <h2 className="font-display text-2xl font-bold text-espresso mb-2">Reservation Confirmed!</h2>
             <p className="text-cream mb-6">Your table has been reserved. We look forward to serving you.</p>
             <div className="bg-cream rounded-xl p-4 mb-6 text-left">
-              <p className="text-sm text-espresso/70 mb-1"><strong>Date:</strong> {formatDateForInput(formData.reservationDate)}</p>
+              <p className="text-sm text-espresso/70 mb-1"><strong>Date:</strong> {formatDateDisplay(formData.reservationDate)}</p>
               <p className="text-sm text-espresso/70 mb-1"><strong>Time:</strong> {formatTime(formData.reservationTime)}</p>
               <p className="text-sm text-espresso/70"><strong>Guests:</strong> {formData.numberOfGuests}</p>
             </div>
@@ -266,7 +304,7 @@ export default function Reserve() {
                 Make Another Reservation
               </button>
               <button
-                onClick={() => { setShowMyReservations(true); setStep("my-reservations"); }}
+                onClick={fetchMyReservations}
                 className="border border-latte/50 text-espresso font-semibold py-2.5 px-6 rounded-lg hover:bg-cream/50 transition-colors"
               >
                 View My Reservations
@@ -294,7 +332,7 @@ export default function Reserve() {
               </div>
             ) : myReservations.length === 0 ? (
               <div className="py-12 text-center text-latte">
-                <p>No reservations found for this customer ID.</p>
+                <p>No reservations found for this phone number.</p>
               </div>
             ) : (
               <div className="divide-y divide-latte/50">

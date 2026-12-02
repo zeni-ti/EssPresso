@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { getMenu, getCategories, createPreOrder, addPreOrderItem, getPreOrders, getPreOrderById } from "../api.js";
-import { peso, formatTime, todayInCebu } from "../api.js";
+import { getMenu, getCategories, createPreOrder, addPreOrderItem, getPreOrders, identifyCustomer } from "../api.js";
+import { peso, formatTime } from "../api.js";
 
 const STATUS_COLORS = {
   PENDING: "bg-berry/20 text-berry border-berry/30",
@@ -20,9 +20,11 @@ const statusBadge = (status) => {
   );
 };
 
+const STORAGE_KEY = "esscafe_customer_phone";
+
 export default function PreOrder() {
   const navigate = useNavigate();
-  const [step, setStep] = useState("menu"); // "menu" | "review" | "success" | "my-orders"
+  const [step, setStep] = useState("menu"); // "menu" | "success" | "my-orders"
   const [showMyOrders, setShowMyOrders] = useState(false);
 
   // Menu data
@@ -36,13 +38,23 @@ export default function PreOrder() {
 
   // Form
   const [pickupTime, setPickupTime] = useState("");
-  const [customerId, setCustomerId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
   // My orders
   const [myOrders, setMyOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [customerId, setCustomerId] = useState(null);
+
+  // Load saved phone from localStorage
+  useEffect(() => {
+    const savedPhone = localStorage.getItem(STORAGE_KEY);
+    if (savedPhone) {
+      setPhone(savedPhone);
+    }
+  }, []);
 
   // Time slots (7 AM - 9 PM, 15 min intervals)
   const timeSlots = [];
@@ -96,8 +108,12 @@ export default function PreOrder() {
       setSubmitError("Please select a pickup time");
       return;
     }
-    if (!customerId) {
-      setSubmitError("Customer ID is required");
+    if (!phone) {
+      setSubmitError("Phone number is required");
+      return;
+    }
+    if (!/^[0-9+\-\s]{10,15}$/.test(phone)) {
+      setSubmitError("Invalid phone format");
       return;
     }
 
@@ -105,10 +121,15 @@ export default function PreOrder() {
     setSubmitError("");
 
     try {
+      // First, identify or create customer
+      const { customerId: cid, isNew } = await identifyCustomer(phone, name || undefined);
+      setCustomerId(cid);
+      localStorage.setItem(STORAGE_KEY, phone);
+
       // Step 1: Create pre-order
       const preOrder = await createPreOrder({
         pickupTime,
-        customer: { customerId: Number(customerId) },
+        customer: { customerId: cid },
       });
 
       // Step 2: Add items
@@ -123,26 +144,39 @@ export default function PreOrder() {
       setCart([]);
       setPickupTime("");
     } catch (e) {
+      // Handle stale localStorage (e.g., DB reseeded) - clear and retry once
+      if (e.message?.includes("404") || e.message?.includes("Not Found")) {
+        localStorage.removeItem(STORAGE_KEY);
+        setCustomerId(null);
+      }
       setSubmitError(e.message || "Failed to place order. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const fetchMyOrders = async () => {
-    if (!customerId) return;
+  const fetchMyOrders = useCallback(async () => {
+    if (!phone) return;
     setLoadingOrders(true);
     try {
-      const data = await getPreOrders({ customerId: Number(customerId) });
+      // Re-identify to get current customerId (handles reseed)
+      const { customerId: cid } = await identifyCustomer(phone);
+      setCustomerId(cid);
+      const data = await getPreOrders({ customerId: cid });
       setMyOrders(data);
       setShowMyOrders(true);
       setStep("my-orders");
     } catch (e) {
-      alert("Failed to load orders: " + e.message);
+      if (e.message?.includes("404") || e.message?.includes("Not Found")) {
+        localStorage.removeItem(STORAGE_KEY);
+        alert("Customer not found. Please re-enter your phone number.");
+      } else {
+        alert("Failed to load orders: " + e.message);
+      }
     } finally {
       setLoadingOrders(false);
     }
-  };
+  }, [phone]);
 
   const handleNewOrder = () => {
     setCart([]);
@@ -332,16 +366,27 @@ export default function PreOrder() {
                         </div>
 
                         <div>
-                          <label className="block text-sm font-medium text-espresso mb-1">Customer ID <span className="text-berry">*</span></label>
+                          <label className="block text-sm font-medium text-espresso mb-1">Phone Number <span className="text-berry">*</span></label>
                           <input
-                            type="number"
-                            value={customerId}
-                            onChange={(e) => setCustomerId(e.target.value)}
-                            min="1"
-                            placeholder="Enter your customer ID"
+                            type="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="0917 123 4567"
                             className="w-full px-4 py-2.5 border border-latte/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-caramel focus:border-transparent"
                           />
-                          <p className="text-xs text-latte mt-1">Don't know your ID? Ask our staff.</p>
+                          <p className="text-xs text-latte mt-1">Used to identify your account.</p>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-espresso mb-1">Name (optional)</label>
+                          <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Your name (for new customers)"
+                            className="w-full px-4 py-2.5 border border-latte/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-caramel focus:border-transparent"
+                          />
+                          <p className="text-xs text-latte mt-1">Used if this is your first time ordering.</p>
                         </div>
 
                         <button
@@ -357,7 +402,7 @@ export default function PreOrder() {
                         <button
                           type="button"
                           onClick={fetchMyOrders}
-                          disabled={!customerId || loadingOrders}
+                          disabled={!phone || loadingOrders}
                           className="text-caramel hover:underline font-medium"
                         >
                           {loadingOrders ? "Loading..." : "View My Orders"}
@@ -392,7 +437,7 @@ export default function PreOrder() {
                 Place Another Order
               </button>
               <button
-                onClick={() => { setShowMyOrders(true); setStep("my-orders"); }}
+                onClick={fetchMyOrders}
                 className="border border-latte/50 text-espresso font-semibold py-2.5 px-6 rounded-lg hover:bg-cream/50 transition-colors"
               >
                 View My Orders
@@ -420,7 +465,7 @@ export default function PreOrder() {
               </div>
             ) : myOrders.length === 0 ? (
               <div className="py-12 text-center text-latte">
-                <p>No pre-orders found for this customer ID.</p>
+                <p>No pre-orders found for this phone number.</p>
               </div>
             ) : (
               <div className="divide-y divide-latte/50">
