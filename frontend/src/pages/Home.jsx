@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getFeatured, getHours, formatTime, todayInCebu } from "../api.js";
+import { Link } from "react-router";
+import { formatTime, todayInCebu } from "../api.js";
 import MenuCard from "../components/MenuCard.jsx";
 import OpenBadge from "../components/OpenBadge.jsx";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 const HERO_PHOTO =
   "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=1200&q=80&auto=format&fit=crop";
@@ -16,12 +18,41 @@ const highlights = [
 export default function Home() {
   const [featured, setFeatured] = useState([]);
   const [today, setToday] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
 
   useEffect(() => {
-    getFeatured().then(setFeatured).catch(() => {});
-    getHours()
-      .then((hours) => setToday(hours.find((h) => h.dayOfWeek === todayInCebu())))
-      .catch(() => {});
+    let ignore = false;
+
+    async function loadHome() {
+      try {
+        const res = await fetch(API_URL + "/api/menu/featured");
+        if (!res.ok) {
+          throw new Error("The server answered " + res.status);
+        }
+        const data = await res.json();
+
+        const hoursRes = await fetch(API_URL + "/api/cafe/hours");
+        if (!hoursRes.ok) {
+          throw new Error("The server answered " + hoursRes.status);
+        }
+        const hours = await hoursRes.json();
+
+        if (!ignore) {
+          setFeatured(data);
+          setToday(hours.find((h) => h.dayOfWeek === todayInCebu()));
+        }
+      } catch (err) {
+        if (!ignore) setError(err.message);
+      }
+      if (!ignore) setLoading(false);
+    }
+
+    loadHome();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   return (
@@ -48,7 +79,7 @@ export default function Home() {
           {/* Photo + floating cards */}
           <div className="relative">
             <div
-              className="aspect-[4/3] rounded-[2.5rem] md:aspect-[4/5] bg-mocha bg-cover bg-center shadow-2xl ring-8 ring-white/5"
+              className="aspect-[4/3] rounded-[2.5rem] bg-mocha bg-cover bg-center shadow-2xl ring-8 ring-white/5 md:aspect-[4/5]"
               style={{ backgroundImage: `url(${HERO_PHOTO})` }}
             />
             <div className="absolute -bottom-6 -left-4 rounded-2xl bg-cream p-4 text-espresso shadow-xl sm:-left-8">
@@ -100,15 +131,14 @@ export default function Home() {
             </Link>
           </div>
 
-          {featured.length === 0 ? (
-            <p className="mt-10 text-mocha">Loading our favorites…</p>
-          ) : (
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {featured.map((item) => (
-                <MenuCard key={item.id} item={item} />
-              ))}
-            </div>
-          )}
+          {loading && <p className="mt-10 text-mocha">Loading our favorites...</p>}
+          {error && <p className="mt-10 rounded-2xl bg-berry/10 p-4 text-berry">{error}</p>}
+
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {featured.map((item) => (
+              <MenuCard key={item.id} item={item} />
+            ))}
+          </div>
         </div>
       </section>
 

@@ -1,12 +1,31 @@
 import { useEffect, useState } from "react";
-import { getStatus } from "../api.js";
 
-// Shows "Open now" (green) or "Closed" (red), based on the cafe hours in the database.
+const API_URL = import.meta.env.VITE_API_URL;
+
+// Shows "Open now" (green) or "Closed" (red), worked out by the backend from the cafe hours.
 export default function OpenBadge({ full = false }) {
   const [status, setStatus] = useState(null);
 
   useEffect(() => {
-    getStatus().then(setStatus).catch(() => setStatus(null));
+    let ignore = false;
+
+    async function loadStatus() {
+      try {
+        const res = await fetch(API_URL + "/api/cafe/status");
+        if (!res.ok) {
+          throw new Error("The server answered " + res.status);
+        }
+        const data = await res.json();
+        if (!ignore) setStatus(data);
+      } catch {
+        // If the server is off, the badge is simply not shown
+      }
+    }
+
+    loadStatus();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   if (!status) return null;
