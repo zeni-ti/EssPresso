@@ -28,7 +28,11 @@ public class ContactController {
     /** POST /api/contact  { "name": "...", "email": "...", "message": "..." } */
     @PostMapping
     public ResponseEntity<ContactMessage> send(@Valid @RequestBody ContactMessage msg) {
+        // Never trust the browser: save the values without spaces at both ends
         msg.setId(null);
+        msg.setName(msg.getName().trim());
+        msg.setEmail(msg.getEmail().trim());
+        msg.setMessage(msg.getMessage().trim());
         msg.setCreatedAt(LocalDateTime.now());
         return ResponseEntity.status(HttpStatus.CREATED).body(messageRepo.save(msg));
     }
