@@ -39,6 +39,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- PostgreSQL: used only on Render (the online database) -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- Form validation (@NotBlank, @Email ...) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
