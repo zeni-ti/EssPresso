@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { createReservation, getReservations, getCafeInfo, getHours, getStatus, identifyCustomer } from "../api.js";
 import { formatTime, formatDateForInput, formatDateDisplay } from "../api.js";
 

@@ -53,12 +53,12 @@ public class PreOrderController {
     @PostMapping("/{orderId}/items")
     public ResponseEntity<PreOrder> addItem(@PathVariable Long orderId, @RequestBody OrderItemRequest request) {
         return preOrderRepo.findById(orderId)
-                .flatMap(preOrder -> menuItemRepo.findById(request.getMenuItemId())
+                .flatMap(preOrder -> menuItemRepo.findById(request.menuItemId())
                         .map(menuItem -> {
                             if (!menuItem.isAvailable()) {
                                 throw new IllegalStateException("Menu item is not available");
                             }
-                            preOrder.addOrderItem(new OrderItem(request.getQuantity(), menuItem));
+                            preOrder.addOrderItem(new OrderItem(request.quantity(), menuItem));
                             return ResponseEntity.ok(preOrderRepo.save(preOrder));
                         }))
                 .orElse(ResponseEntity.notFound().build());
@@ -92,7 +92,7 @@ public class PreOrderController {
     public ResponseEntity<PreOrder> updateStatus(@PathVariable Long id, @RequestBody StatusRequest request) {
         return preOrderRepo.findById(id)
                 .map(preOrder -> {
-                    preOrder.setStatus(request.getStatus());
+                    preOrder.setStatus(request.status());
                     return ResponseEntity.ok(preOrderRepo.save(preOrder));
                 })
                 .orElse(ResponseEntity.notFound().build());

@@ -1,5 +1,6 @@
 package com.esscafe.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
@@ -23,6 +24,7 @@ public class MenuItem {
     @Column(name = "category")
     private String category;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private MenuCategory categoryEntity;

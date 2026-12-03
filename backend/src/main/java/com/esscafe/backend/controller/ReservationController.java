@@ -77,7 +77,7 @@ public class ReservationController {
     public ResponseEntity<Reservation> updateStatus(@PathVariable Long id, @RequestBody StatusRequest request) {
         return reservationRepo.findById(id)
                 .map(reservation -> {
-                    reservation.setStatus(request.getStatus());
+                    reservation.setStatus(request.status());
                     return ResponseEntity.ok(reservationRepo.save(reservation));
                 })
                 .orElse(ResponseEntity.notFound().build());

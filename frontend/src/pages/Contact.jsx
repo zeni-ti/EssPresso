@@ -1,44 +1,101 @@
 import { useEffect, useState } from "react";
-import { getCafeInfo, getHours, sendMessage, formatTime, todayInCebu } from "../api.js";
+import { useNavigate } from "react-router";
+import { formatTime, todayInCebu } from "../api.js";
 import OpenBadge from "../components/OpenBadge.jsx";
 
-const emptyForm = { name: "", email: "", message: "" };
+const API_URL = import.meta.env.VITE_API_URL;
 
 export default function Contact() {
   const [info, setInfo] = useState({});
   const [hours, setHours] = useState([]);
-  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [errors, setErrors] = useState({});
-  const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
 
+  // Call the hook at the top; call navigate() later, after the form saves
+  const navigate = useNavigate();
+
+
+  // Load the cafe details and opening hours when the page mounts
   useEffect(() => {
-    getCafeInfo().then(setInfo).catch(() => {});
-    getHours().then(setHours).catch(() => {});
+    let ignore = false;
+
+    async function loadCafe() {
+      try {
+        const infoRes = await fetch(API_URL + "/api/cafe/info");
+        if (!infoRes.ok) {
+          throw new Error("The server answered " + infoRes.status);
+        }
+        const infoData = await infoRes.json();
+
+        const hoursRes = await fetch(API_URL + "/api/cafe/hours");
+        if (!hoursRes.ok) {
+          throw new Error("The server answered " + hoursRes.status);
+        }
+        const hoursData = await hoursRes.json();
+
+        if (!ignore) {
+          setInfo(infoData);
+          setHours(hoursData);
+        }
+      } catch (err) {
+        if (!ignore) setError(err.message);
+      }
+      if (!ignore) setLoading(false);
+    }
+
+    loadCafe();
+    return () => {
+      ignore = true;
+    };
   }, []);
+
+  // One handler for every input, using the input's name
+  function handleChange(e) {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const message = form.message.trim();
+    if (!name || !email || !message) {
+      setErrors({ form: "Please fill in your name, email and message." });
+      return;
+    }
+
+    setSending(true);
+    try {
+      const res = await fetch(API_URL + "/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, message }),
+      });
+      // 400: the server checked the form and sent back { field: "error message" }
+      if (res.status === 400) {
+        setErrors(await res.json());
+        setSending(false);
+        return;
+      }
+      if (!res.ok) {
+        throw new Error("The server answered " + res.status);
+      }
+      // Saved: go to the thank-you page. replace: Back skips the finished form.
+      navigate("/message-sent", { replace: true });
+    } catch (err) {
+      setErrors({ form: err.message });
+      setSending(false);
+    }
+  }
 
   const address = info.address || "Cebu City, Cebu, Philippines";
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent("Ess Cafe, " + address)}&output=embed`;
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("Ess Cafe, " + address)}`;
   const today = todayInCebu();
-
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSending(true);
-    try {
-      await sendMessage(form);
-      setSent(true);
-      setForm(emptyForm);
-      setErrors({});
-    } catch (err) {
-      // The backend sends { field: "error message" } when the form is invalid
-      setErrors(err instanceof Error ? { form: "Something went wrong. Please try again." } : err);
-    } finally {
-      setSending(false);
-    }
-  };
 
   const contactCards = [
     { icon: "📍", label: "Address", value: address },
@@ -71,12 +128,18 @@ export default function Contact() {
               {c.href ? (
                 <a href={c.href} className="font-medium hover:text-caramel-dark">{c.value}</a>
               ) : (
-                <p className="font-medium">{c.value}</p>
+                <p className="font-medium">{c.value || "..."}</p>
               )}
             </div>
           </div>
         ))}
       </section>
+
+      {error && (
+        <p className="container-page mt-8">
+          <span className="block rounded-2xl bg-berry/10 p-4 text-berry">{error}</span>
+        </p>
+      )}
 
       {/* Map + hours */}
       <section className="container-page grid gap-8 py-16 lg:grid-cols-5">
@@ -90,6 +153,7 @@ export default function Contact() {
               referrerPolicy="no-referrer-when-downgrade"
             />
           </div>
+          {/* A link to another website stays a plain <a href> */}
           <a href={directions} target="_blank" rel="noreferrer" className="btn-primary mt-5">
             🧭 Get Directions
           </a>
@@ -97,6 +161,7 @@ export default function Contact() {
 
         <div className="card lg:col-span-2">
           <h2 className="font-display text-2xl font-bold">Opening Hours</h2>
+          {loading && <p className="mt-5 text-mocha">Loading hours...</p>}
           <ul className="mt-5 divide-y divide-latte">
             {hours.map((h) => {
               const isToday = h.dayOfWeek === today;
@@ -141,45 +206,31 @@ export default function Contact() {
             <h2 className="section-title mt-2">Send us a message</h2>
           </div>
 
-          {sent ? (
-            <div className="card mt-8 text-center">
-              <p className="text-5xl">☕</p>
-              <h3 className="mt-3 font-display text-2xl font-bold">Thank you!</h3>
-              <p className="mt-2 text-mocha">We got your message and will get back to you soon.</p>
-              <button onClick={() => setSent(false)} className="btn-primary mt-6">Send another</button>
+          <form onSubmit={handleSubmit} className="card mt-8 space-y-5" noValidate>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold">Name</span>
+                <input name="name" value={form.name} onChange={handleChange} className="input" placeholder="Juan Dela Cruz" />
+                {errors.name && <span className="mt-1 block text-sm text-berry">{errors.name}</span>}
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold">Email</span>
+                <input name="email" type="email" value={form.email} onChange={handleChange} className="input" placeholder="juan@email.com" />
+                {errors.email && <span className="mt-1 block text-sm text-berry">{errors.email}</span>}
+              </label>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="card mt-8 space-y-5" noValidate>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Name" error={errors.name}>
-                  <input name="name" value={form.name} onChange={handleChange} className="input" placeholder="Juan Dela Cruz" />
-                </Field>
-                <Field label="Email" error={errors.email}>
-                  <input name="email" type="email" value={form.email} onChange={handleChange} className="input" placeholder="juan@email.com" />
-                </Field>
-              </div>
-              <Field label="Message" error={errors.message}>
-                <textarea name="message" rows="5" value={form.message} onChange={handleChange} className="input resize-none" placeholder="Write your message…" />
-              </Field>
-              {errors.form && <p className="text-sm text-berry">{errors.form}</p>}
-              <button type="submit" disabled={sending} className="btn-primary w-full justify-center disabled:opacity-60">
-                {sending ? "Sending…" : "Send Message"}
-              </button>
-            </form>
-          )}
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold">Message</span>
+              <textarea name="message" rows="5" value={form.message} onChange={handleChange} className="input resize-none" placeholder="Write your message..." />
+              {errors.message && <span className="mt-1 block text-sm text-berry">{errors.message}</span>}
+            </label>
+            {errors.form && <p className="text-sm text-berry">{errors.form}</p>}
+            <button type="submit" disabled={sending} className="btn-primary w-full justify-center disabled:opacity-60">
+              {sending ? "Sending..." : "Send Message"}
+            </button>
+          </form>
         </div>
       </section>
     </>
-  );
-}
-
-// Label + input + error message
-function Field({ label, error, children }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-      {children}
-      {error && <span className="mt-1 block text-sm text-berry">{error}</span>}
-    </label>
   );
 }

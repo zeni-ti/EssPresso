@@ -1,12 +1,31 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getCafeInfo } from "../api.js";
+import { Link } from "react-router";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 export default function Footer() {
   const [info, setInfo] = useState({});
 
   useEffect(() => {
-    getCafeInfo().then(setInfo).catch(() => {});
+    let ignore = false;
+
+    async function loadInfo() {
+      try {
+        const res = await fetch(API_URL + "/api/cafe/info");
+        if (!res.ok) {
+          throw new Error("The server answered " + res.status);
+        }
+        const data = await res.json();
+        if (!ignore) setInfo(data);
+      } catch {
+        // The footer keeps its default text if the server is off
+      }
+    }
+
+    loadInfo();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   return (
@@ -30,9 +49,9 @@ export default function Footer() {
 
         <div className="text-sm">
           <p className="mb-3 font-semibold text-cream">Visit us</p>
-          <p>📍 {info.address}</p>
-          <p className="mt-1">📞 {info.phone}</p>
-          <p className="mt-1">✉️ {info.email}</p>
+          <p>📍 {info.address || "Cebu City, Cebu, Philippines"}</p>
+          {info.phone && <p className="mt-1">📞 {info.phone}</p>}
+          {info.email && <p className="mt-1">✉️ {info.email}</p>}
         </div>
       </div>
 

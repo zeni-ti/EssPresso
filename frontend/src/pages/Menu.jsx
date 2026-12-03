@@ -1,34 +1,48 @@
 import { useEffect, useState } from "react";
-import { getMenu, getCategories } from "../api.js";
 import MenuCard from "../components/MenuCard.jsx";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 export default function Menu() {
   const [items, setItems] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [category, setCategory] = useState("All");
-  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [category, setCategory] = useState("All");
+  const [search, setSearch] = useState("");
 
-  // Load categories once
+
+  // Load the whole menu once, when the page mounts
   useEffect(() => {
-    getCategories().then(setCategories).catch(() => {});
+    let ignore = false;
+
+    async function loadMenu() {
+      try {
+        const res = await fetch(API_URL + "/api/menu");
+        if (!res.ok) {
+          throw new Error("The server answered " + res.status);
+        }
+        const data = await res.json();
+        if (!ignore) setItems(data);
+      } catch (err) {
+        if (!ignore) setError(err.message);
+      }
+      if (!ignore) setLoading(false);
+    }
+
+    loadMenu();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  // Load items whenever the category changes
-  useEffect(() => {
-    setLoading(true);
-    getMenu(category)
-      .then((data) => {
-        setItems(data);
-        setError("");
-      })
-      .catch(() => setError("Can't load the menu right now. Is the backend running?"))
-      .finally(() => setLoading(false));
-  }, [category]);
+  // The category buttons come from the items themselves: ["All", "Coffee", ...]
+  const categories = ["All", ...new Set(items.map((item) => item.category))];
 
-  const shown = items.filter((item) =>
-    item.name.toLowerCase().includes(search.toLowerCase())
+  // Filter while rendering: by category, then by the search text
+  const visibleItems = items.filter(
+    (item) =>
+      (category === "All" || item.category === category) &&
+      item.name.toLowerCase().includes(search.trim().toLowerCase())
   );
 
   return (
@@ -48,7 +62,7 @@ export default function Menu() {
         {/* Filters */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap gap-2">
-            {["All", ...categories].map((c) => (
+            {categories.map((c) => (
               <button
                 key={c}
                 onClick={() => setCategory(c)}
@@ -66,7 +80,7 @@ export default function Menu() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="🔍  Search the menu…"
+            placeholder="🔍  Search the menu..."
             className="input md:max-w-xs"
           />
         </div>
@@ -79,15 +93,16 @@ export default function Menu() {
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full bg-mocha/50" /> Sold Out</span>
         </div>
 
-        {/* Items */}
+        {/* Messages */}
+        {loading && <p className="mt-10 text-mocha">Loading the menu...</p>}
         {error && <p className="mt-10 rounded-2xl bg-berry/10 p-4 text-berry">{error}</p>}
-        {loading && !error && <p className="mt-10 text-mocha">Brewing the menu…</p>}
-        {!loading && !error && shown.length === 0 && (
+        {!loading && !error && visibleItems.length === 0 && (
           <p className="mt-10 text-center text-mocha">No items found. Try another search. ☕</p>
         )}
 
+        {/* Items */}
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((item) => (
+          {visibleItems.map((item) => (
             <MenuCard key={item.id} item={item} />
           ))}
         </div>

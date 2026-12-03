@@ -2,6 +2,7 @@ package com.esscafe.backend.controller;
 
 import com.esscafe.backend.model.MenuItem;
 import com.esscafe.backend.repository.MenuItemRepository;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Comparator;
@@ -27,15 +28,6 @@ public class MenuController {
         return menuRepo.findByCategoryIgnoreCase(category);
     }
 
-    /** GET /api/menu/categories -> ["Coffee", "Non-Coffee", ...] */
-    @GetMapping("/categories")
-    public List<String> getCategories() {
-        return menuRepo.findAll().stream()
-                .map(MenuItem::getCategory)
-                .distinct()
-                .toList();
-    }
-
     /** GET /api/menu/featured -> best sellers shown on the Home page */
     @GetMapping("/featured")
     public List<MenuItem> getFeatured() {
@@ -43,5 +35,13 @@ public class MenuController {
                 .sorted(Comparator.comparing(MenuItem::getId))
                 .limit(4)
                 .toList();
+    }
+
+    /** GET /api/menu/{id} -> one item, or 404 if there is no item with that id (Menu item page) */
+    @GetMapping("/{id}")
+    public ResponseEntity<MenuItem> getOne(@PathVariable Long id) {
+        return menuRepo.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 }

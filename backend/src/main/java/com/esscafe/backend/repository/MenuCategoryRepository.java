@@ -9,6 +9,6 @@ import java.util.Optional;
 public interface MenuCategoryRepository extends JpaRepository<MenuCategory, Long> {
 
     Optional<MenuCategory> findByName(String name);
-
+    boolean existsByName(String name);
     List<MenuCategory> findAllByOrderByDisplayOrderAsc();
 }
