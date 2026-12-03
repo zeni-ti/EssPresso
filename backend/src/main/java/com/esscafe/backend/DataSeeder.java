@@ -5,6 +5,7 @@ import com.esscafe.backend.model.CafeInfo;
 import com.esscafe.backend.model.Customer;
 import com.esscafe.backend.model.MenuCategory;
 import com.esscafe.backend.model.MenuItem;
+import com.esscafe.backend.model.OrderItem;
 import com.esscafe.backend.model.PreOrder;
 import com.esscafe.backend.model.Reservation;
 import com.esscafe.backend.model.StoreHour;
