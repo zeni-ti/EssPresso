@@ -62,6 +62,7 @@ export const getReservations = (params = {}) => {
   const qs = new URLSearchParams(params).toString();
   return request("/reservations" + (qs ? "?" + qs : ""));
 };
+export const getMyReservations = (customerId) => request("/reservations/customer/" + customerId);
 export const getReservationById = (id) => request("/reservations/" + id);
 export const updateReservationStatus = (id, status) =>
   request("/reservations/" + id + "/status", {
@@ -89,6 +90,7 @@ export const getPreOrders = (params = {}) => {
   const qs = new URLSearchParams(params).toString();
   return request("/pre-orders" + (qs ? "?" + qs : ""));
 };
+export const getMyPreOrders = (customerId) => request("/pre-orders/customer/" + customerId);
 export const getPreOrderById = (id) => request("/pre-orders/" + id);
 export const updatePreOrderStatus = (id, status) =>
   request("/pre-orders/" + id + "/status", {

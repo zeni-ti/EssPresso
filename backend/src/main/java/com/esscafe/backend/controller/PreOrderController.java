@@ -56,7 +56,7 @@ public class PreOrderController {
                 .flatMap(preOrder -> menuItemRepo.findById(request.menuItemId())
                         .map(menuItem -> {
                             if (!menuItem.isAvailable()) {
-                                throw new IllegalStateException("Menu item is not available");
+                                return ResponseEntity.badRequest().<PreOrder>build();
                             }
                             preOrder.addOrderItem(new OrderItem(request.quantity(), menuItem));
                             return ResponseEntity.ok(preOrderRepo.save(preOrder));

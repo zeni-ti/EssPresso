@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { getMenu, getCategories, createPreOrder, addPreOrderItem, getPreOrders, identifyCustomer } from "../api.js";
+import { getMenu, getCategories, createPreOrder, addPreOrderItem, getMyPreOrders, identifyCustomer } from "../api.js";
 import { peso, formatTime } from "../api.js";
 
 const STATUS_COLORS = {
@@ -162,7 +162,7 @@ export default function PreOrder() {
       // Re-identify to get current customerId (handles reseed)
       const { customerId: cid } = await identifyCustomer(phone);
       setCustomerId(cid);
-      const data = await getPreOrders({ customerId: cid });
+      const data = await getMyPreOrders(cid);
       setMyOrders(data);
       setShowMyOrders(true);
       setStep("my-orders");
@@ -397,20 +397,31 @@ export default function PreOrder() {
                           {submitting ? "Placing Order..." : "Place Pre-Order"}
                         </button>
                       </form>
-
-                      <p className="text-center text-sm text-latte mt-4">
-                        <button
-                          type="button"
-                          onClick={fetchMyOrders}
-                          disabled={!phone || loadingOrders}
-                          className="text-caramel hover:underline font-medium"
-                        >
-                          {loadingOrders ? "Loading..." : "View My Orders"}
-                        </button>
-                      </p>
                     </div>
                   </>
                 )}
+
+                {/* View My Orders: works even when the cart is empty */}
+                {cart.length === 0 && (
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Your phone, e.g. 0917 123 4567"
+                    className="w-full mt-2 px-4 py-2.5 border border-latte/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-caramel focus:border-transparent"
+                  />
+                )}
+                <p className="text-center text-sm text-latte mt-4">
+                  <button
+                    type="button"
+                    onClick={fetchMyOrders}
+                    disabled={!phone || loadingOrders}
+                    className="text-caramel hover:underline font-medium"
+                  >
+                    {loadingOrders ? "Loading..." : "View My Orders"}
+                  </button>
+                </p>
+
               </div>
             </div>
           </div>

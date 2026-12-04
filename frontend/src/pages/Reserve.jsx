@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { createReservation, getReservations, getCafeInfo, getHours, getStatus, identifyCustomer } from "../api.js";
+import { createReservation, getMyReservations, getCafeInfo, getHours, getStatus, identifyCustomer } from "../api.js";
 import { formatTime, formatDateForInput, formatDateDisplay } from "../api.js";
 
 const STATUS_COLORS = {
@@ -62,7 +62,7 @@ export default function Reserve() {
     ]).then(([info, hrs, status]) => {
       setCafeInfo(info);
       setHours(hrs);
-      setIsOpen(status?.isOpen ?? false);
+      setIsOpen(status?.open ?? false);
     });
   }, []);
 
@@ -131,7 +131,7 @@ export default function Reserve() {
       // Re-identify to get current customerId (handles reseed)
       const { customerId: cid } = await identifyCustomer(formData.phone);
       setCustomerId(cid);
-      const data = await getReservations({ customerId: cid });
+      const data = await getMyReservations(cid);
       setMyReservations(data);
       setStep("my-reservations");
     } catch (e) {

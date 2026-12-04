@@ -260,8 +260,8 @@ export default function Admin() {
                       <tr key={r.reservationId} className="hover:bg-cream/50">
                         <td className="px-4 py-3 text-sm text-espresso/80">#{r.reservationId}</td>
                         <td className="px-4 py-3">
-                          <div className="text-sm font-medium text-espresso">{r.customer?.name || "—"}</div>
-                          <div className="text-xs text-latte">{r.customer?.phone || ""}</div>
+                          <div className="text-sm font-medium text-espresso">{r.customer?.customerName || "—"}</div>
+                          <div className="text-xs text-latte">{r.customer?.contactNumber || ""}</div>
                         </td>
                         <td className="px-4 py-3 text-sm text-espresso/80">{formatDateDisplay(r.reservationDate)}</td>
                         <td className="px-4 py-3 text-sm text-espresso/80">{formatTime(r.reservationTime)}</td>
@@ -322,8 +322,8 @@ export default function Admin() {
                       <tr key={p.orderId} className="hover:bg-cream/50">
                         <td className="px-4 py-3 text-sm text-espresso/80">#{p.orderId}</td>
                         <td className="px-4 py-3">
-                          <div className="text-sm font-medium text-espresso">{p.customer?.name || "—"}</div>
-                          <div className="text-xs text-latte">{p.customer?.phone || ""}</div>
+                          <div className="text-sm font-medium text-espresso">{p.customer?.customerName || "—"}</div>
+                          <div className="text-xs text-latte">{p.customer?.contactNumber || ""}</div>
                         </td>
                         <td className="px-4 py-3 text-sm text-espresso/80">{formatTime(p.pickupTime)}</td>
                         <td className="px-4 py-3">
